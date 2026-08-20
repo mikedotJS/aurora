@@ -77,6 +77,11 @@ function ShellTerminal({ paneId, isActive }: { paneId: number; isActive: boolean
       allowProposedApi: true,
       allowTransparency: true,
       disableStdin: true,
+      // Without this, a full-screen program's canvas-rendered content (vim,
+      // top, less, …) has no accessibility tree at all — VoiceOver reads
+      // nothing (KEY-9 QA finding). xterm.js maintains a hidden a11y DOM tree
+      // when enabled.
+      screenReaderMode: true,
       theme: xtermTheme(settings.accent),
     });
     const fit = new FitAddon();

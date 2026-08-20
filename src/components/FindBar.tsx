@@ -96,6 +96,15 @@ export function FindBar({ total, index }: { total: number; index: number }) {
       <span
         onClick={closeFind}
         title="close (esc)"
+        role="button"
+        tabIndex={0}
+        aria-label="Close find bar"
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            closeFind();
+          }
+        }}
         style={{
           cursor: "pointer",
           width: 21,

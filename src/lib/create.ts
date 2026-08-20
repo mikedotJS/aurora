@@ -222,24 +222,28 @@ export function buildCreateSpec(input: BuildCreateSpecInput): CreateSpec {
   };
 }
 
-// Serialize creates per repoRoot. allocOffset picks a collision-free
-// AURORA_PORT_OFFSET by scanning the store's live workspaces, but the picked
-// offset isn't registered until createWorkspace — and an await
-// (materializeEnvFiles) sits between the read and that registration. Two
-// overlapping creates for the same repo would otherwise both read a stale
-// used-offset set and allocate the same offset, silently defeating port
-// isolation. A per-repo promise chain makes allocOffset→createWorkspace
-// effectively atomic; distinct repos still run concurrently.
-const createChains = new Map<string, Promise<unknown>>();
+// Serialize creates GLOBALLY (not per repoRoot — see the STA-1 QA finding).
+// allocOffset picks a collision-free AURORA_PORT_OFFSET by scanning the
+// store's live workspaces ACROSS ALL REPOS, but the picked offset isn't
+// registered until createWorkspace — and an await (materializeEnvFiles) sits
+// between the read and that registration. A per-repo chain only serializes
+// same-repo creates; two overlapping creates for TWO DIFFERENT repos would
+// still both read a stale used-offset set and allocate the same offset,
+// silently defeating port isolation (reproduced: __tests__/create.cov.test.ts
+// "cross-repo concurrent creates never allocate the same offset"). Since
+// allocOffset's collision domain is global, the chain serializing it must be
+// global too; distinct repos no longer create concurrently, but workspace
+// creation isn't a hot enough path for that to matter.
+let createChain: Promise<unknown> = Promise.resolve();
 
 export function runCreate(spec: CreateSpec): Promise<CreateResult> {
-  const prev = createChains.get(spec.repoRoot) ?? Promise.resolve();
+  const prev = createChain;
   const next = prev.then(
     () => runCreateInner(spec),
     () => runCreateInner(spec),
   );
   // Store an error-swallowing tail so one failed create never wedges the chain.
-  createChains.set(spec.repoRoot, next.catch(() => {}));
+  createChain = next.catch(() => {});
   return next;
 }
 

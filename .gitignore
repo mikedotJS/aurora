@@ -36,3 +36,5 @@ e2e/artifacts/
 *.njsproj
 *.sln
 *.sw?
+*.pem
+*.p12

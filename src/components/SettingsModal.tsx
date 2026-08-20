@@ -182,6 +182,15 @@ export function SettingsModal() {
           </span>
           <span
             onClick={closeSettings}
+            role="button"
+            tabIndex={0}
+            aria-label="Close settings"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                closeSettings();
+              }
+            }}
             style={{
               marginLeft: "auto",
               cursor: "pointer",

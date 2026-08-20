@@ -149,7 +149,14 @@ function JiraConnections() {
             <div style={{ flex: 1 }}>
               <div style={labelStyle}>API token</div>
               <div style={box}>
-                <input value={token} onChange={(e) => setToken(e.target.value)} type="password" placeholder="••••••••" spellCheck={false} autoComplete="off" style={input} />
+                <input
+                  value={token}
+                  onChange={(e) => setToken(e.target.value)}
+                  placeholder="••••••••"
+                  spellCheck={false}
+                  autoComplete="off"
+                  style={{ ...input, WebkitTextSecurity: "disc" } as React.CSSProperties}
+                />
               </div>
             </div>
           </div>
@@ -264,7 +271,13 @@ function AiConnections() {
           <div>
             <div style={labelStyle}>API key</div>
             <div style={box}>
-              <input value={key} onChange={(e) => setKey(e.target.value)} type="password" placeholder="••••••••" spellCheck={false} style={input} />
+              <input
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+                placeholder="••••••••"
+                spellCheck={false}
+                style={{ ...input, WebkitTextSecurity: "disc" } as React.CSSProperties}
+              />
             </div>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>

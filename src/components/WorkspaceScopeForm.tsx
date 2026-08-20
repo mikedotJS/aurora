@@ -228,6 +228,17 @@ export function WorkspaceScopeForm({
       // answer arrives as one gesture rather than swapping in. Other sources
       // (Jira/branch/clone) open without it — the boldness is spent only here.
       className={justResolved ? "cmd-form-land" : undefined}
+      // WorkspaceCommand's own Escape-closes-the-palette handler lives on its
+      // search &lt;input&gt;, which this form replaces entirely once a source is
+      // picked — so without a handler here, Escape while editing Title/Branch/
+      // any field did nothing (KEY-2 QA finding). `onCancel` already backs the
+      // Back button; reuse it so Escape and Back agree.
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          onCancel();
+        }
+      }}
       style={{
         display: "flex",
         flexDirection: "column",

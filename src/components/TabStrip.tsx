@@ -15,8 +15,16 @@ function tabTitle(g: Group, home: string): string {
   return seg && seg !== "~" ? seg : "zsh";
 }
 
+// Hoisted so the `?? []` fallback below is a stable reference across renders
+// — matching WorkspaceRail.tsx's EMPTY_SCRIPTS convention. A literal `[]`
+// inline in a Zustand selector is the exact shape of the historical
+// black-screen infinite-render bug (STA-4 QA finding: currently unreachable
+// since activeWs always points at an existing workspace, but free to close
+// defensively).
+const EMPTY_TABS: Group[] = [];
+
 export function TabStrip() {
-  const tabs = useStore((s) => activeWorkspace(s)?.tabs ?? []);
+  const tabs = useStore((s) => activeWorkspace(s)?.tabs ?? EMPTY_TABS);
   const active = useStore((s) => activeWorkspace(s)?.active ?? 0);
   const home = useStore((s) => s.home);
   // Runtime-only maps (never persisted) feeding the sticky-running-server-tabs

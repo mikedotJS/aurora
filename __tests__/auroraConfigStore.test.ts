@@ -110,6 +110,47 @@ describe("invalidateAuroraConfig", () => {
     await ensureAuroraConfigLoaded("/repo");
     expect(tauri.calls().filter((c) => c.cmd === "read_text_file").length).toBe(2);
   });
+
+  it("STA-2: a stale in-flight load resolving AFTER a newer invalidate does not stomp the fresher config", async () => {
+    // Sequence under test (the exact STA-2 race): a load for /repo starts and
+    // is awaiting disk IO (slow read #1). Before it resolves, a file-watch
+    // event (or a Save) invalidates /repo, and a second, faster load starts
+    // and resolves FIRST, writing its (fresher) config into the store. Then
+    // the original slow read #1 finally resolves. Pre-fix, ensureAuroraConfigLoaded
+    // had no generation check: the stale read's `.then` would unconditionally
+    // call setAuroraConfig, silently overwriting the fresher config with
+    // pre-edit data. Post-fix, the stale read's captured `generation` no
+    // longer matches generationByRoot.get(root) (bumped by invalidate), so it
+    // returns its value WITHOUT writing to the store.
+    let resolveFirstRead!: (v: string) => void;
+    let readCallCount = 0;
+    tauri.invoke({
+      read_text_file: () => {
+        readCallCount++;
+        if (readCallCount === 1) return new Promise((res) => (resolveFirstRead = res));
+        // Second (fresher) read resolves immediately.
+        return JSON.stringify({
+          version: 1,
+          scripts: { setup: "fresh-setup", run: [], custom: {}, archive: null },
+        });
+      },
+    });
+
+    const p1 = ensureAuroraConfigLoaded("/repo"); // load #1 kicks off, awaiting disk IO
+    invalidateAuroraConfig("/repo"); // a newer invalidate lands while #1 is in flight
+    const p2 = ensureAuroraConfigLoaded("/repo"); // load #2 starts fresh (generation bumped)
+    const c2 = await p2; // #2's read resolves synchronously — writes the store first
+    expect(c2.scripts.setup).toBe("fresh-setup");
+    expect(getCachedAuroraConfig("/repo").scripts.setup).toBe("fresh-setup");
+
+    // Now let the STALE #1 read resolve — it must NOT stomp the store with its
+    // (now stale) result.
+    resolveFirstRead(JSON.stringify({ version: 1, scripts: { setup: "stale-setup", run: [], custom: {}, archive: null } }));
+    const c1 = await p1;
+    expect(c1.scripts.setup).toBe("stale-setup"); // the caller still gets its own resolved value...
+    // ...but the STORE was never overwritten by it — the fresher config wins.
+    expect(getCachedAuroraConfig("/repo").scripts.setup).toBe("fresh-setup");
+  });
 });
 
 describe("acceptAuroraMigration", () => {

@@ -356,25 +356,23 @@ export function handleKeyDown(e: KeyboardEvent) {
     return;
   }
 
+  // Modal overlays whose Escape must close them even while focus is inside one
+  // of their own form fields (KEY-1/KEY-3 QA findings): the INPUT/SELECT/
+  // TEXTAREA bail just below would otherwise swallow Escape entirely whenever
+  // a Scripts-editor/Settings/Repo-Settings field is focused, since those
+  // components wire no Escape handling of their own. Same idiom as the intro/
+  // tutorial guards above — placed before the form-field bail on purpose.
+  // Mutually exclusive UI states in practice; checked in a fixed order.
+  if (e.key === "Escape") {
+    if (s.scriptsSetupOpen) return void (e.preventDefault(), s.closeScriptsSetup());
+    if (s.settingsOpen) return void (e.preventDefault(), s.closeSettings());
+    if (s.workspaceSettingsRepo) return void (e.preventDefault(), s.closeWorkspaceSettings());
+  }
+
   const tag = (e.target as HTMLElement | null)?.tagName ?? "";
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(tag)) return; // form fields / xterm own these
 
   const k = e.key;
-
-  if (s.scriptsSetupOpen) {
-    if (k === "Escape") {
-      e.preventDefault();
-      s.closeScriptsSetup();
-    }
-    return;
-  }
-  if (s.settingsOpen) {
-    if (k === "Escape") {
-      e.preventDefault();
-      s.closeSettings();
-    }
-    return;
-  }
   // The command palette owns its keys via its focused input; this only catches
   // Esc when focus has left the field.
   if (s.command) {

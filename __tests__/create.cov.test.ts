@@ -511,6 +511,65 @@ describe("runCreate — success path: offset allocation, install detection, scri
   });
 });
 
+describe("STA-1: runCreate serializes GLOBALLY, not per-repoRoot", () => {
+  it("STA-1: two concurrent creates for DIFFERENT repos never allocate the same offset", async () => {
+    // Before the fix, runCreate serialized via a Map<repoRoot, Promise> — two
+    // creates for DIFFERENT repos ran their runCreateInner bodies concurrently.
+    // allocOffset's used-offset scan is synchronous and global (across ALL
+    // repos), but the picked offset isn't registered in the store until
+    // createWorkspace — with an await (ensureAuroraConfigLoaded) in between.
+    // Two overlapping creates for two different repos would both read the same
+    // empty used-offset set and both land on offset 0, silently colliding once
+    // both bound the same real OS port. The fix: a single global `createChain`
+    // so repo B's runCreateInner literally cannot start until repo A's has
+    // fully finished (including createWorkspace registering its offset).
+    tauri.invoke({
+      validate_branch_name: () => ({ ok: true, message: null, enforced: false }),
+      list_dir: () => [],
+      worktree_add: (a) => ({
+        path: `${a.root}/.aurora-worktrees/x/${(a.branch as string).replace(/\//g, "-")}`,
+        branch: a.branch,
+        head: "abc",
+      }),
+    });
+    const repoA = { root: "/repo/a", name: "a" };
+    const repoB = { root: "/repo/b", name: "b" };
+    const pA = runCreate(baseSpec({ repoRoot: repoA.root, repoName: repoA.name, branch: "feat/a" }));
+    const pB = runCreate(baseSpec({ repoRoot: repoB.root, repoName: repoB.name, branch: "feat/b" }));
+    const [rA, rB] = await Promise.all([pA, pB]);
+    expect(rA.ok).toBe(true);
+    expect(rB.ok).toBe(true);
+    if (!rA.ok || !rB.ok) return;
+    const wsA = useStore.getState().workspaces.find((w) => w.id === rA.wsId);
+    const wsB = useStore.getState().workspaces.find((w) => w.id === rB.wsId);
+    expect(wsA?.env.AURORA_PORT_OFFSET).toBe("0");
+    expect(wsB?.env.AURORA_PORT_OFFSET).toBe("10"); // NOT also "0" — the collision this guards against
+  });
+
+  it("STA-1: three concurrent creates across three different repos each get a distinct offset (0, 10, 20)", async () => {
+    tauri.invoke({
+      validate_branch_name: () => ({ ok: true, message: null, enforced: false }),
+      list_dir: () => [],
+      worktree_add: (a) => ({
+        path: `${a.root}/.aurora-worktrees/x/${(a.branch as string).replace(/\//g, "-")}`,
+        branch: a.branch,
+        head: "abc",
+      }),
+    });
+    const results = await Promise.all(
+      ["/repo/a", "/repo/b", "/repo/c"].map((root, i) =>
+        runCreate(baseSpec({ repoRoot: root, repoName: `r${i}`, branch: `feat/${i}` })),
+      ),
+    );
+    expect(results.every((r) => r.ok)).toBe(true);
+    const offsets = results.map((r) =>
+      r.ok ? useStore.getState().workspaces.find((w) => w.id === r.wsId)?.env.AURORA_PORT_OFFSET : null,
+    );
+    expect(new Set(offsets).size).toBe(3); // all distinct — no two repos collided
+    expect(offsets.sort()).toEqual(["0", "10", "20"]);
+  });
+});
+
 describe("port offset — reclaimed on teardown, reused by the next create (task 3.3)", () => {
   it("frees the departed workspace's offset for the next auto-create", async () => {
     tauri.invoke({

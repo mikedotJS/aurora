@@ -299,6 +299,15 @@ export function ScriptsSetupModal() {
           {root && <span style={{ fontFamily: "var(--sans)", fontSize: 11, color: "var(--faint)" }}>· {shortenCwd(root, home)} · aurora.json</span>}
           <span
             onClick={closeScriptsSetup}
+            role="button"
+            tabIndex={0}
+            aria-label="Close scripts editor"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                closeScriptsSetup();
+              }
+            }}
             style={{ marginLeft: "auto", cursor: "pointer", fontSize: 18, width: 24, height: 24, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 7, color: "var(--dim)" }}
           >
             ×
@@ -499,7 +508,20 @@ function RunCommandRow({
           spellCheck={false}
           style={{ ...inputBase, flex: 1, minWidth: 0 }}
         />
-        <span onClick={onRemove} title="remove" style={{ cursor: "pointer", color: "var(--faint)", fontSize: 15, flex: "0 0 auto" }}>
+        <span
+          onClick={onRemove}
+          title="remove"
+          role="button"
+          tabIndex={0}
+          aria-label="Remove run command"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onRemove();
+            }
+          }}
+          style={{ cursor: "pointer", color: "var(--faint)", fontSize: 15, flex: "0 0 auto" }}
+        >
           ×
         </span>
       </div>
@@ -565,7 +587,20 @@ function CustomScriptRow({
           spellCheck={false}
           style={{ ...inputBase, flex: 1, minWidth: 0 }}
         />
-        <span onClick={onRemove} title="remove" style={{ cursor: "pointer", color: "var(--faint)", fontSize: 15, flex: "0 0 auto" }}>
+        <span
+          onClick={onRemove}
+          title="remove"
+          role="button"
+          tabIndex={0}
+          aria-label="Remove custom script"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onRemove();
+            }
+          }}
+          style={{ cursor: "pointer", color: "var(--faint)", fontSize: 15, flex: "0 0 auto" }}
+        >
           ×
         </span>
       </div>
@@ -637,6 +672,15 @@ function ReviewPanel({
           {root && <span style={{ fontFamily: "var(--sans)", fontSize: 11, color: "var(--faint)" }}>· {shortenCwd(root, home)}</span>}
           <span
             onClick={onCancel}
+            role="button"
+            tabIndex={0}
+            aria-label="Close review panel"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onCancel();
+              }
+            }}
             style={{ marginLeft: "auto", cursor: "pointer", fontSize: 18, width: 24, height: 24, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 7, color: "var(--dim)" }}
           >
             ×

@@ -28,6 +28,11 @@ const inFlight = new Map<string, Promise<AuroraConfig>>();
 /** The source the cached config for a root last resolved from — used to offer
  *  the migration banner only when there's legacy data and no committed file. */
 const sourceByRoot = new Map<string, ConfigSource>();
+/** Bumped on every `invalidateAuroraConfig(root)`. A load in flight when a
+ *  newer invalidate lands checks this after its disk read resolves and skips
+ *  writing the (now stale) result to the store instead of racing a fresher
+ *  load for who writes last (STA-2 QA finding). */
+const generationByRoot = new Map<string, number>();
 
 /** Best-known config for `root` without awaiting IO. */
 export function getCachedAuroraConfig(root: string | null): AuroraConfig {
@@ -58,13 +63,18 @@ export function ensureAuroraConfigLoaded(root: string | null): Promise<AuroraCon
   const existing = inFlight.get(root);
   if (existing) return existing;
 
+  const generation = generationByRoot.get(root) ?? 0;
   const p = (async () => {
     const { config: committed } = await loadAuroraConfig(root);
     const legacy = committed ? null : repoScriptsToAuroraConfig(useStore.getState().userScripts[root]);
     const { config, source } = resolveConfigSource(committed, legacy);
+    inFlight.delete(root);
+    // A newer invalidate landed while this load's disk IO was in flight — its
+    // result is stale by the time it resolves; don't let it stomp whatever a
+    // fresher load already wrote (or is about to write).
+    if ((generationByRoot.get(root) ?? 0) !== generation) return config;
     sourceByRoot.set(root, source);
     useStore.getState().setAuroraConfig(root, config);
-    inFlight.delete(root);
     return config;
   })();
   inFlight.set(root, p);
@@ -72,7 +82,11 @@ export function ensureAuroraConfigLoaded(root: string | null): Promise<AuroraCon
 }
 
 /** Drop the cached entry so the next `ensureAuroraConfigLoaded` re-reads disk
- *  (e.g. after the script-editing UI writes `aurora.json`). */
+ *  (e.g. after the script-editing UI writes `aurora.json`, or a file-watch
+ *  reload). Also drops any in-flight load for `root` (STA-2 QA finding): a
+ *  `reloadAuroraConfig` firing while an earlier load is still awaiting disk IO
+ *  would otherwise have `ensureAuroraConfigLoaded` return that STALE promise
+ *  instead of starting a fresh read, silently serving pre-edit config. */
 export function invalidateAuroraConfig(root: string): void {
   useStore.setState((s) => {
     if (!(root in s.auroraConfigs)) return {};
@@ -81,6 +95,8 @@ export function invalidateAuroraConfig(root: string): void {
     return { auroraConfigs: next };
   });
   sourceByRoot.delete(root);
+  inFlight.delete(root);
+  generationByRoot.set(root, (generationByRoot.get(root) ?? 0) + 1);
 }
 
 /** Write `config` to `root`'s `aurora.json`, cache it, and mark the source

@@ -83,7 +83,27 @@ export async function runArchiveScript(
   await rustStopServer(id).catch(() => {});
 }
 
-export async function deleteWorkspace(id: string): Promise<TeardownResult> {
+// A second `deleteWorkspace(id)` for the same workspace — e.g. an impatient
+// double-click on the trash icon during the up-to-15s archive-script wait —
+// would otherwise run scripts.archive twice and, once the first call has
+// already removed the workspace, have the second call's now-stale worktree
+// check fail with a misleading "couldn't delete" error right after a real
+// success (STA-3 QA finding). Dedupe by workspace id: a second concurrent
+// call for the same id gets the SAME promise/result as the first instead of
+// re-running teardown.
+const teardownInFlight = new Map<string, Promise<TeardownResult>>();
+
+export function deleteWorkspace(id: string): Promise<TeardownResult> {
+  const existing = teardownInFlight.get(id);
+  if (existing) return existing;
+  const p = deleteWorkspaceInner(id).finally(() => {
+    teardownInFlight.delete(id);
+  });
+  teardownInFlight.set(id, p);
+  return p;
+}
+
+async function deleteWorkspaceInner(id: string): Promise<TeardownResult> {
   // 1. Snapshot
   const state = useStore.getState();
   const w = state.workspaces.find((x) => x.id === id);

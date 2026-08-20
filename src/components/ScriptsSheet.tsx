@@ -244,6 +244,15 @@ export function Sheet({
             </span>
             <span
               onClick={onClose}
+              role="button"
+              tabIndex={0}
+              aria-label="Close scripts sheet"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onClose();
+                }
+              }}
               style={{
                 cursor: "pointer",
                 fontSize: 17,

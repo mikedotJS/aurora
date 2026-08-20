@@ -179,7 +179,19 @@ export function WorkspaceSettings() {
               ‹ all settings
             </span>
           )}
-          <span onClick={close} style={{ marginLeft: "auto", cursor: "pointer", fontSize: 18, width: 24, height: 24, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 7, color: "var(--dim)" }}>
+          <span
+            onClick={close}
+            role="button"
+            tabIndex={0}
+            aria-label="Close repo settings"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                close();
+              }
+            }}
+            style={{ marginLeft: "auto", cursor: "pointer", fontSize: 18, width: 24, height: 24, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 7, color: "var(--dim)" }}
+          >
             ×
           </span>
         </div>
